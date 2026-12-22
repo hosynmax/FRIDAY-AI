@@ -6,7 +6,7 @@ plugins {
 android {
  namespace = "com.mechanix.auto"
  compileSdk = 35
- defaultConfig { applicationId = "com.mechanix.auto"; minSdk = 33; targetSdk = 35; versionCode = 2; versionName = "1.1.0" }
+ defaultConfig { applicationId = "com.mechanix.auto"; minSdk = 33; targetSdk = 35; versionCode = 3; versionName = "1.2.0" }
  buildTypes { release { isMinifyEnabled = false; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") } }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget = "17" }
