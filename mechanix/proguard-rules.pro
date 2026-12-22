@@ -1,0 +1,1 @@
+# MECHANIX ProGuard rules
