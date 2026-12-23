@@ -143,17 +143,31 @@ func _mesh(parent: Node3D, mesh: Mesh, pos: Vector3, material: Material, scale :
 	parent.add_child(mi)
 	return mi
 
-func _box(parent: Node3D, pos: Vector3, size: Vector3, color: Color, emission := 0.0) -> MeshInstance3D:
+func _box(parent: Node3D, pos: Vector3, size: Vector3, surface: Variant, emission := 0.0) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = size
-	return _mesh(parent, mesh, pos, _mat(color, 0.15, 0.5, emission))
+	var surface_material: Material
+	if surface is Material:
+		surface_material = surface
+	elif surface is Color:
+		surface_material = _mat(surface, 0.15, 0.5, emission)
+	else:
+		surface_material = _mat(Color.WHITE, 0.15, 0.5, emission)
+	return _mesh(parent, mesh, pos, surface_material)
 
-func _cylinder(parent: Node3D, pos: Vector3, radius: float, height: float, color: Color, rot := Vector3.ZERO) -> MeshInstance3D:
+func _cylinder(parent: Node3D, pos: Vector3, radius: float, height: float, surface: Variant, rot := Vector3.ZERO) -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
 	mesh.height = height
-	var item := _mesh(parent, mesh, pos, _mat(color, 0.55, 0.28))
+	var surface_material: Material
+	if surface is Material:
+		surface_material = surface
+	elif surface is Color:
+		surface_material = _mat(surface, 0.55, 0.28)
+	else:
+		surface_material = _mat(Color.WHITE, 0.55, 0.28)
+	var item := _mesh(parent, mesh, pos, surface_material)
 	item.rotation_degrees = rot
 	return item
 
@@ -300,7 +314,7 @@ func _make_segment() -> Node3D:
 			_box(seg, Vector3(side * 5.22, 0.2, -float(post_z)), Vector3(0.13, 0.82, 0.16), Color("#8c9aaa"))
 		for j in range(3):
 			var z := -float(j) * 13.0 - 5.0
-			var x := side * rng.randf_range(9.0, 15.0)
+			var x: float = float(side) * rng.randf_range(9.0, 15.0)
 			match map_index:
 				0:
 					_add_city_block(seg, x, z)
@@ -343,7 +357,8 @@ func _feed_music() -> void:
 		var t := music_phase
 		var beat := fmod(t, 1.6)
 		var bass_freq := 55.0 if beat < 0.8 else 65.4
-		var lead_freq := [220.0, 261.63, 329.63, 392.0][int(floor(t * 2.5)) % 4]
+		var music_notes: Array[float] = [220.0, 261.63, 329.63, 392.0]
+		var lead_freq: float = music_notes[int(floor(t * 2.5)) % 4]
 		var envelope := 0.65 + 0.35 * sin(t * 3.14159)
 		var sample := sin(TAU * bass_freq * t) * 0.11 + sin(TAU * lead_freq * t) * 0.045 * envelope
 		sample += sin(TAU * 110.0 * t) * 0.025
@@ -706,7 +721,7 @@ func _process(delta: float) -> void:
 				arr.erase(item)
 				if is_instance_valid(item):
 					item.queue_free()
-	var target_x := LANES[lane_target]
+	var target_x: float = float(LANES[lane_target])
 	bike.position.x = move_toward(bike.position.x, target_x, 8.5 * delta)
 	bike.rotation.z = lerp_angle(bike.rotation.z, -((target_x - bike.position.x) * 0.12), delta * 5.0)
 	bike.position.y = sin(Time.get_ticks_msec() * 0.012) * 0.035
