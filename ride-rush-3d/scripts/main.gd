@@ -57,6 +57,7 @@ var touch_nitro := false
 var prefs := {}
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	rng.randomize()
 	_load_save()
 	_setup_world()
@@ -303,6 +304,14 @@ func _add_touch_controls(root: Control) -> void:
 	boost.button_down.connect(func(): touch_nitro = true)
 	boost.button_up.connect(func(): touch_nitro = false)
 	root.add_child(boost)
+	var pause_button := _button("Ⅱ", Vector2(54, 48), Color("#25364b"))
+	pause_button.anchor_left = 0.94
+	pause_button.anchor_top = 0.04
+	pause_button.pressed.connect(func():
+		paused = not paused
+		status_label.text = "PAUSED" if paused else ""
+	)
+	root.add_child(pause_button)
 	for c in root.get_children():
 		if c is Button:
 			c.visible = false
@@ -468,7 +477,7 @@ func _show_settings() -> void:
 
 func _show_toast(message: String) -> void:
 	status_label.text = message
-	get_tree().create_timer(1.5).timeout.connect(func(): if is_instance_valid(status_label): status_label.text = "")
+	get_tree().create_timer(1.5).timeout.connect(func():\n\t\tif is_instance_valid(status_label):\n\t\t\tstatus_label.text = ""\n\t)
 
 func _change_lane(direction: int) -> void:
 	if not running or paused:
@@ -595,7 +604,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if running:
 					paused = not paused
 					status_label.text = "PAUSED" if paused else ""
-					get_tree().paused = paused
+					pass
 	if event is InputEventKey and not event.pressed:
 		if event.keycode in [KEY_UP, KEY_W]: touch_gas = false
 		if event.keycode in [KEY_DOWN, KEY_S]: touch_brake = false
