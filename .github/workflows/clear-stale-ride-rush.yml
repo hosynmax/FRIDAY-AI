@@ -20,4 +20,4 @@ jobs:
         run: |
           set +e
           gh api --method POST "repos/$REPO/actions/runs/51427055096/cancel"
-          gh api --method POST "repos/$REPO/actions/runs/51427306633/cancel"
+          gh api --method POST "repos/$REPO/actions/runs/51427448696/cancel"
