@@ -64,6 +64,13 @@ jobs:
             exit 1
           fi
 
+      - name: Install Android Gradle build template
+        working-directory: ride-rush-3d
+        run: |
+          set -euo pipefail
+          "$HOME/godot/Godot_v4.4.1-stable_linux.x86_64" --headless --editor --path . --install-android-build-template
+          test -f android/build/build.gradle || find android -maxdepth 3 -type f | head -50
+
       - name: Export Android APK
         working-directory: ride-rush-3d
         run: |
