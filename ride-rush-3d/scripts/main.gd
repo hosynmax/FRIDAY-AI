@@ -477,7 +477,10 @@ func _show_settings() -> void:
 
 func _show_toast(message: String) -> void:
 	status_label.text = message
-	get_tree().create_timer(1.5).timeout.connect(func():\n\t\tif is_instance_valid(status_label):\n\t\t\tstatus_label.text = ""\n\t)
+	get_tree().create_timer(1.5).timeout.connect(func():
+		if is_instance_valid(status_label):
+			status_label.text = ""
+	)
 
 func _change_lane(direction: int) -> void:
 	if not running or paused:
