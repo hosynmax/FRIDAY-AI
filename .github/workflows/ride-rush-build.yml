@@ -68,8 +68,9 @@ jobs:
         working-directory: ride-rush-3d
         run: |
           set -euo pipefail
-          "$HOME/godot/Godot_v4.4.1-stable_linux.x86_64" --headless --editor --path . --install-android-build-template
-          test -f android/build/build.gradle || find android -maxdepth 3 -type f | head -50
+          mkdir -p android/build
+          unzip -q "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_source.zip" -d android/build
+          test -f android/build/build.gradle
 
       - name: Export Android APK
         working-directory: ride-rush-3d
