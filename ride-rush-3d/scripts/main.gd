@@ -27,6 +27,7 @@ var health := 100.0
 var lane_target := 1
 var steer := 0.0
 var spawn_distance := 0.0
+var challenge_time_left := 90.0
 var best_score := 0
 var owned_bikes := [true, false, false, false]
 var segments: Array[Node3D] = []
@@ -48,7 +49,7 @@ var music_player: AudioStreamPlayer
 var music_phase := 0.0
 var music_enabled := true
 var sfx_enabled := true
-var graphics_quality := 1
+var graphics_quality := 2
 var touch_left := false
 var touch_right := false
 var touch_gas := false
@@ -73,23 +74,50 @@ func _setup_world() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = MAPS[map_index].sky.darkened(0.18)
+	sky_mat.sky_horizon_color = MAPS[map_index].sky.lightened(0.2)
+	sky_mat.ground_bottom_color = MAPS[map_index].ground.darkened(0.2)
+	sky_mat.ground_horizon_color = MAPS[map_index].ground.lightened(0.18)
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.62, 0.72, 0.9)
-	env.ambient_light_energy = 0.7
+	env.ambient_light_color = Color(0.72, 0.79, 0.94)
+	env.ambient_light_energy = 0.82
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = graphics_quality > 0
-	env.glow_intensity = 0.55
+	env.tonemap_exposure = 1.08
+	env.glow_enabled = true
+	env.glow_intensity = 0.72
+	env.glow_strength = 1.05
+	env.glow_bloom = 0.08
+	env.fog_enabled = true
+	env.fog_light_color = MAPS[map_index].sky.lightened(0.12)
+	env.fog_density = 0.006
+	env.fog_sun_scatter = 0.16
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.02
+	env.adjustment_contrast = 1.12
+	env.adjustment_saturation = 1.15
 	world_env = WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -25, 0)
-	sun.light_energy = 1.35
-	sun.shadow_enabled = graphics_quality > 0
+	sun.light_color = Color("#fff1dc")
+	sun.light_energy = 1.45
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 110.0
 	add_child(sun)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-18, 145, 0)
+	fill.light_color = Color("#7ebeff")
+	fill.light_energy = 0.32
+	fill.shadow_enabled = false
+	add_child(fill)
 	camera = Camera3D.new()
+	camera.fov = 72.0
+	camera.near = 0.05
+	camera.far = 240.0
 	camera.position = Vector3(0, 5.2, 10.5)
 	camera.rotation_degrees = Vector3(-17, 0, 0)
 	camera.current = true
@@ -135,22 +163,79 @@ func _setup_bike() -> void:
 	bike = Node3D.new()
 	bike.name = "PlayerMotorcycle"
 	add_child(bike)
-	var paint := _mat(BIKE_COLORS[bike_index], 0.72, 0.24)
-	var dark := _mat(Color("#11151c"), 0.45, 0.35)
-	var chrome := _mat(Color("#aab8c8"), 0.85, 0.2)
-	var glow := _mat(Color("#ff4b1f"), 0.2, 0.3, 2.4)
-	_cylinder(bike, Vector3(0, 0.48, 0.78), 0.42, 0.22, dark, Vector3(90, 0, 0))
-	_cylinder(bike, Vector3(0, 0.48, -0.86), 0.42, 0.22, dark, Vector3(90, 0, 0))
-	_box(bike, Vector3(0, 0.9, 0.02), Vector3(0.48, 0.32, 1.35), paint)
-	_box(bike, Vector3(0, 1.08, -0.28), Vector3(0.38, 0.3, 0.65), chrome)
-	_box(bike, Vector3(0, 1.13, 0.74), Vector3(0.38, 0.12, 0.35), glow)
-	_box(bike, Vector3(0, 1.0, -0.72), Vector3(0.78, 0.12, 0.14), chrome)
-	_cylinder(bike, Vector3(0, 1.32, -0.12), 0.24, 0.48, dark)
-	var helmet := SphereMesh.new()
-	_mesh(bike, helmet, Vector3(0, 1.72, -0.18), paint, Vector3(0.42, 0.48, 0.42))
-	_box(bike, Vector3(0, 1.7, 0.12), Vector3(0.34, 0.12, 0.08), chrome)
-	_box(bike, Vector3(-0.42, 1.1, 0.0), Vector3(0.12, 0.1, 0.8), chrome)
-	_box(bike, Vector3(0.42, 1.1, 0.0), Vector3(0.12, 0.1, 0.8), chrome)
+	var paint := _mat(BIKE_COLORS[bike_index], 0.78, 0.2)
+	var dark := _mat(Color("#090d13"), 0.18, 0.82)
+	var chrome := _mat(Color("#c6d7e8"), 0.92, 0.18)
+	var carbon := _mat(Color("#202a36"), 0.45, 0.3)
+	var glow := _mat(Color("#ff4b1f"), 0.25, 0.25, 2.8)
+	var rubber := _mat(Color("#080a0d"), 0.05, 0.96)
+	for wheel_z in [0.78, -0.86]:
+		var tire_mesh := CylinderMesh.new()
+		tire_mesh.top_radius = 0.43
+		tire_mesh.bottom_radius = 0.43
+		tire_mesh.height = 0.24
+		tire_mesh.radial_segments = 32
+		var tire := _mesh(bike, tire_mesh, Vector3(0, 0.48, wheel_z), rubber)
+		tire.rotation_degrees.z = 90
+		var rim_mesh := CylinderMesh.new()
+		rim_mesh.top_radius = 0.29
+		rim_mesh.bottom_radius = 0.29
+		rim_mesh.height = 0.245
+		rim_mesh.radial_segments = 32
+		var rim := _mesh(bike, rim_mesh, Vector3(0, 0.48, wheel_z), chrome)
+		rim.rotation_degrees.z = 90
+		var hub_mesh := CylinderMesh.new()
+		hub_mesh.top_radius = 0.105
+		hub_mesh.bottom_radius = 0.105
+		hub_mesh.height = 0.27
+		var hub := _mesh(bike, hub_mesh, Vector3(0, 0.48, wheel_z), dark)
+		hub.rotation_degrees.z = 90
+		var disc_mesh := CylinderMesh.new()
+		disc_mesh.top_radius = 0.205
+		disc_mesh.bottom_radius = 0.205
+		disc_mesh.height = 0.255
+		var disc := _mesh(bike, disc_mesh, Vector3(0.13, 0.48, wheel_z), _mat(Color("#788797"), 0.9, 0.32))
+		disc.rotation_degrees.z = 90
+	_box(bike, Vector3(0, 0.88, 0.0), Vector3(0.34, 0.24, 1.38), carbon)
+	_box(bike, Vector3(0, 1.02, -0.28), Vector3(0.55, 0.42, 0.72), paint)
+	var tank := SphereMesh.new()
+	_mesh(bike, tank, Vector3(0, 1.13, -0.12), paint, Vector3(0.38, 0.34, 0.55))
+	_box(bike, Vector3(0, 1.2, 0.5), Vector3(0.4, 0.16, 0.62), dark)
+	_box(bike, Vector3(0, 0.79, 0.88), Vector3(0.16, 0.55, 0.16), chrome)
+	_box(bike, Vector3(0, 0.84, -0.89), Vector3(0.16, 0.58, 0.16), chrome)
+	_box(bike, Vector3(0, 1.35, -0.45), Vector3(0.42, 0.1, 0.18), chrome)
+	_box(bike, Vector3(0, 1.42, -0.47), Vector3(0.34, 0.08, 0.12), glow)
+	_box(bike, Vector3(0, 1.11, 0.88), Vector3(0.42, 0.13, 0.12), glow)
+	_cylinder(bike, Vector3(-0.37, 0.74, -0.18), 0.09, 0.88, chrome, Vector3(90, 0, 0))
+	_cylinder(bike, Vector3(0.37, 0.74, -0.18), 0.09, 0.88, chrome, Vector3(90, 0, 0))
+	_cylinder(bike, Vector3(0, 1.43, -0.18), 0.035, 0.92, chrome, Vector3(0, 0, 90))
+	_cylinder(bike, Vector3(-0.36, 0.68, 0.35), 0.075, 0.72, carbon)
+	_cylinder(bike, Vector3(0.36, 0.68, 0.35), 0.075, 0.72, carbon)
+	_cylinder(bike, Vector3(0.31, 0.87, 0.35), 0.09, 0.82, chrome, Vector3(90, 0, 0))
+	var rider_body := CapsuleMesh.new()
+	_mesh(bike, rider_body, Vector3(0, 1.62, 0.02), _mat(Color("#202a36"), 0.2, 0.48), Vector3(0.55, 0.72, 0.42))
+	var rider_head := SphereMesh.new()
+	_mesh(bike, rider_head, Vector3(0, 2.12, -0.24), paint, Vector3(0.38, 0.42, 0.38))
+	_box(bike, Vector3(0, 2.1, -0.03), Vector3(0.32, 0.13, 0.07), chrome)
+	_box(bike, Vector3(-0.34, 1.58, -0.18), Vector3(0.13, 0.48, 0.16), carbon)
+	_box(bike, Vector3(0.34, 1.58, -0.18), Vector3(0.13, 0.48, 0.16), carbon)
+	_box(bike, Vector3(-0.25, 1.19, 0.48), Vector3(0.16, 0.18, 0.52), dark)
+	_box(bike, Vector3(0.25, 1.19, 0.48), Vector3(0.16, 0.18, 0.52), dark)
+	_cylinder(bike, Vector3(0.43, 0.72, 0.03), 0.065, 0.72, chrome, Vector3(0, 0, 90))
+	_cylinder(bike, Vector3(-0.43, 0.72, 0.03), 0.065, 0.72, chrome, Vector3(0, 0, 90))
+	var headlamp := OmniLight3D.new()
+	headlamp.position = Vector3(0, 1.42, -0.72)
+	headlamp.light_color = Color("#b9e5ff")
+	headlamp.light_energy = 1.6
+	headlamp.omni_range = 14.0
+	headlamp.shadow_enabled = false
+	bike.add_child(headlamp)
+	var tail_light := OmniLight3D.new()
+	tail_light.position = Vector3(0, 1.1, 1.0)
+	tail_light.light_color = Color("#ff2d24")
+	tail_light.light_energy = 0.8
+	tail_light.omni_range = 4.0
+	bike.add_child(tail_light)
 	bike.position = Vector3(0, 0, 0)
 
 func _build_track() -> void:
@@ -163,30 +248,76 @@ func _build_track() -> void:
 		add_child(seg)
 		segments.append(seg)
 
+func _add_tree(parent: Node3D, x: float, z: float, height: float, foliage: Color) -> void:
+	_cylinder(parent, Vector3(x, height * 0.31, z), 0.16, height * 0.62, Color("#60412f"))
+	var crown := SphereMesh.new()
+	_mesh(parent, crown, Vector3(x, height * 0.78, z), _mat(foliage, 0.05, 0.86), Vector3(height * 0.31, height * 0.37, height * 0.31))
+	var crown2 := SphereMesh.new()
+	_mesh(parent, crown2, Vector3(x - 0.22, height * 0.96, z + 0.12), _mat(foliage.lightened(0.12), 0.02, 0.9), Vector3(height * 0.2, height * 0.23, height * 0.2))
+
+func _add_city_block(parent: Node3D, x: float, z: float) -> void:
+	var width := rng.randf_range(3.2, 5.4)
+	var height := rng.randf_range(8.0, 18.0)
+	_box(parent, Vector3(x, height * 0.5, z), Vector3(width, height, 4.5), Color("#16253b"))
+	_box(parent, Vector3(x, height + 0.12, z), Vector3(width * 0.42, 0.24, 4.7), Color("#263b58"), 0.15)
+	for floor_index in range(2, int(height) - 1, 4):
+		for window_x in [-0.72, 0.72]:
+			_box(parent, Vector3(x + window_x, float(floor_index), z - 2.29), Vector3(0.48, 0.9, 0.05), Color("#55c9ec") if rng.randf() > 0.45 else Color("#ffb45c"), 0.55)
+
+func _add_cactus(parent: Node3D, x: float, z: float) -> void:
+	_cylinder(parent, Vector3(x, 1.15, z), 0.22, 2.3, Color("#39714e"))
+	_box(parent, Vector3(x - 0.27, 1.05, z), Vector3(0.52, 0.16, 0.16), Color("#39714e"))
+	_box(parent, Vector3(x - 0.5, 1.28, z), Vector3(0.16, 0.62, 0.16), Color("#39714e"))
+	_box(parent, Vector3(x + 0.24, 1.35, z), Vector3(0.48, 0.16, 0.16), Color("#39714e"))
+	_box(parent, Vector3(x + 0.44, 1.58, z), Vector3(0.16, 0.5, 0.16), Color("#39714e"))
+
+func _add_palm(parent: Node3D, x: float, z: float) -> void:
+	_cylinder(parent, Vector3(x, 2.1, z), 0.2, 4.2, Color("#79543a"), Vector3(0, 0, -5))
+	for angle in range(0, 360, 60):
+		var frond := _box(parent, Vector3(x, 4.0, z), Vector3(0.18, 0.12, 2.3), Color("#287a55"))
+		frond.rotation_degrees.y = float(angle)
+		frond.rotation_degrees.x = -18.0
+
 func _make_segment() -> Node3D:
 	var seg := Node3D.new()
 	var palette: Dictionary = MAPS[map_index]
-	var road_color: Color = palette.road
-	var ground_color: Color = palette.ground
-	var accent: Color = palette.accent
-	_box(seg, Vector3(0, -0.28, -SEGMENT_LENGTH / 2), Vector3(10.5, 0.5, SEGMENT_LENGTH), road_color)
-	_box(seg, Vector3(-5.5, -0.32, -SEGMENT_LENGTH / 2), Vector3(34, 0.25, SEGMENT_LENGTH), ground_color)
-	_box(seg, Vector3(5.5, -0.32, -SEGMENT_LENGTH / 2), Vector3(34, 0.25, SEGMENT_LENGTH), ground_color)
+	var road_material := _mat(palette.road, 0.18, 0.92)
+	var ground_material := _mat(palette.ground, 0.02, 1.0)
+	var road := BoxMesh.new()
+	road.size = Vector3(10.5, 0.5, SEGMENT_LENGTH)
+	_mesh(seg, road, Vector3(0, -0.28, -SEGMENT_LENGTH / 2), road_material)
+	var terrain := BoxMesh.new()
+	terrain.size = Vector3(34, 0.25, SEGMENT_LENGTH)
+	_mesh(seg, terrain, Vector3(-5.5, -0.32, -SEGMENT_LENGTH / 2), ground_material)
+	_mesh(seg, terrain, Vector3(5.5, -0.32, -SEGMENT_LENGTH / 2), ground_material)
 	for x in [-1.6, 1.6]:
 		for z in range(0, int(SEGMENT_LENGTH), 8):
-			_box(seg, Vector3(x, -0.005, -float(z)), Vector3(0.09, 0.025, 3.0), Color("#e5e7eb"))
+			_box(seg, Vector3(x, -0.005, -float(z)), Vector3(0.1, 0.035, 3.1), Color("#f4f7fb"), 0.12)
 	for side in [-1, 1]:
-		_box(seg, Vector3(side * 5.0, 0.12, -SEGMENT_LENGTH / 2), Vector3(0.18, 0.55, SEGMENT_LENGTH), accent, 0.5)
-		for j in range(4):
-			var z := -float(j) * 10.0 - 4.0
-			if map_index == 0 or map_index == 3:
-				_box(seg, Vector3(side * rng.randf_range(8, 16), rng.randf_range(2.5, 7.0), z), Vector3(rng.randf_range(2, 4), rng.randf_range(5, 12), 2), Color("#1d2944"))
-			elif map_index == 1:
-				_box(seg, Vector3(side * rng.randf_range(8, 15), 1.0, z), Vector3(2.8, 2.0, 2.8), Color("#bd7847"))
-			else:
-				var trunk := _cylinder(seg, Vector3(side * 9.0, 1.5, z), 0.22, 3.0, Color("#513a2d"))
-				var crown := SphereMesh.new()
-				_mesh(seg, crown, Vector3(side * 9.0, 3.5, z), _mat(Color("#27644f") if map_index != 4 else Color("#2d8794")), Vector3(1.6, 2.0, 1.5))
+		_box(seg, Vector3(side * 5.02, 0.1, -SEGMENT_LENGTH / 2), Vector3(0.2, 0.48, SEGMENT_LENGTH), palette.accent, 0.55)
+		_box(seg, Vector3(side * 5.22, 0.35, -SEGMENT_LENGTH / 2), Vector3(0.09, 0.1, SEGMENT_LENGTH), Color("#d3e1ef"), 0.2)
+		for post_z in range(2, int(SEGMENT_LENGTH), 9):
+			_box(seg, Vector3(side * 5.22, 0.2, -float(post_z)), Vector3(0.13, 0.82, 0.16), Color("#8c9aaa"))
+		for j in range(3):
+			var z := -float(j) * 13.0 - 5.0
+			var x := side * rng.randf_range(9.0, 15.0)
+			match map_index:
+				0:
+					_add_city_block(seg, x, z)
+					_box(seg, Vector3(side * 7.5, 2.1, z), Vector3(0.15, 4.2, 0.15), Color("#00bce8"), 0.8)
+				1:
+					var dune := SphereMesh.new()
+					_mesh(seg, dune, Vector3(x, -0.1, z), _mat(Color("#bd7b4f"), 0.0, 1.0), Vector3(3.8, 1.7, 4.0))
+					if j == 1:
+						_add_cactus(seg, x + side * 2.2, z - 1.5)
+				2:
+					_add_tree(seg, x, z, rng.randf_range(7.0, 11.0), Color("#527d83"))
+					_box(seg, Vector3(x + side * 1.8, 1.0, z), Vector3(2.2, 1.8, 2.0), Color("#657580"))
+				3:
+					_add_tree(seg, x, z, rng.randf_range(6.0, 10.0), Color("#226044"))
+				4:
+					_add_palm(seg, x, z)
+					_box(seg, Vector3(x + side * 2.0, 0.15, z), Vector3(3.5, 0.2, 4.0), Color("#277c97"))
 	return seg
 
 func _setup_music() -> void:
@@ -417,6 +548,7 @@ func _start_game() -> void:
 	nitro = 100.0
 	health = 100.0
 	spawn_distance = 0.0
+	challenge_time_left = 90.0
 	lane_target = 1
 	for h in hazards + pickups + traffic:
 		if is_instance_valid(h):
@@ -533,6 +665,12 @@ func _process(delta: float) -> void:
 	speed = move_toward(speed, target_speed, 23.0 * delta)
 	var forward := speed * delta
 	distance += forward
+	if game_mode == "TIME CHALLENGE":
+		challenge_time_left = maxf(0.0, challenge_time_left - delta)
+		status_label.text = "TIME LEFT  %02d" % int(ceil(challenge_time_left))
+		if challenge_time_left <= 0.0:
+			_end_game()
+			return
 	score = int(distance * 1.7) + coins * 25
 	spawn_distance += forward
 	if spawn_distance > 22.0:
