@@ -4,7 +4,7 @@ config_version=5
 [application]
 config/name="RIDE RUSH 3D"
 run/main_scene="res://main.tscn"
-config/features=PackedStringArray("4.3", "GL Compatibility")
+config/features=PackedStringArray("4.4", "Mobile")
 config/icon="res://icon.svg"
 
 [display]
@@ -16,7 +16,9 @@ window/handheld/orientation=0
 window/stretch/mode="canvas_items"
 
 [rendering]
-renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
 textures/default_filters/use_nearest_mipmap_filter=false
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/screen_space_roughness_limiter=true
 environment/defaults/default_clear_color=Color(0.015, 0.025, 0.045, 1)
