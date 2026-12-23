@@ -1,6 +1,6 @@
 name: RIDE RUSH 3D Android Build
 
-on: [push, workflow_dispatch]
+"on": [push, workflow_dispatch]
 
 permissions:
   contents: read
