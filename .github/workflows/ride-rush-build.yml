@@ -58,7 +58,11 @@ jobs:
         working-directory: ride-rush-3d
         run: |
           set -euo pipefail
-          "$HOME/godot/Godot_v4.4.1-stable_linux.x86_64" --headless --editor --path . --quit
+          "$HOME/godot/Godot_v4.4.1-stable_linux.x86_64" --headless --editor --path . --quit 2>&1 | tee godot-import.log
+          if grep -E "SCRIPT ERROR:|ERROR: Failed to load script" godot-import.log; then
+            echo "Godot script validation failed."
+            exit 1
+          fi
 
       - name: Export Android APK
         working-directory: ride-rush-3d
