@@ -18,6 +18,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          set +e
-          gh api --method POST "repos/$REPO/actions/runs/51427055096/cancel"
-          gh api --method POST "repos/$REPO/actions/runs/51427448696/cancel"
+          gh api --method POST "repos/$REPO/actions/runs/51427055096/cancel" || true
+          gh api --method POST "repos/$REPO/actions/runs/51427448696/cancel" || true
